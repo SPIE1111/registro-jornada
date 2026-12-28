@@ -479,9 +479,10 @@
           </div>
           <button class="btn ghost" style="padding:9px 14px" onclick="repClearFilters()">Limpiar</button>
           <button class="btn green" style="padding:9px 14px" onclick="exportReporteExcel()">⬇ Descargar Excel</button>
+          <button class="btn green" style="padding:9px 14px;background:#1f7a3d" onclick="exportReporteCSV()">⬇ Descargar CSV</button>
           <button class="btn ghost" style="padding:9px 14px" onclick="exportTecnicoPanel()">⬇ Jornada del técnico</button>
         </div>
-        <div class="muted-note" style="margin:2px 0 10px">Vista de solo lectura, por semana. Para ver el detalle de un día o agregar un comentario, toca la celda. La descarga del Excel conserva la estructura completa.</div>
+        <div class="muted-note" style="margin:2px 0 10px">Vista de solo lectura, por semana. Para ver el detalle de un día o agregar un comentario, toca la celda. Las descargas (Excel y CSV) conservan la estructura completa, incluyendo CURP y Puesto.</div>
         <div class="tbl-wrap" style="overflow:auto;max-height:66vh"><table class="reg rep-tbl" id="repTbl"></table></div>
       </div>
 
@@ -818,7 +819,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   // Intenta restaurar la sesión si sigue vigente (refrescar no cierra sesión dentro de los 15 min)
   try{ intentarRestaurarSesion(); }catch(e){ console.warn('restaurar sesión', e); }
 });
-const APP_VERSION='v30 · 27-nov-2026 (Reporte en cuadrícula semanal con marcas etiquetadas por día)';
+const APP_VERSION='v31 · 28-dic-2026 (Reporte: CSV + columnas CURP y Puesto; base de datos ampliada)';
 
 /* fecha de hoy en formato YYYY-MM-DD (local) */
 function hoyISO(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -1157,7 +1158,8 @@ const DB = {
     const { data, error } = await sb.from('empleados').select('*').order('numero_nomina');
     if(error){ console.warn('cargarEmpleados', error); return null; }
     return data.map(d=>({ id:d.id, nombre:d.nombre_completo, nomina:d.numero_nomina, pais:d.pais,
-      estado:d.estado||'', clas:d.clasificacion, supervisor:(!!d.es_supervisor||esRHNomina(d.numero_nomina)), es_rh:(!!d.es_rh||esRHNomina(d.numero_nomina)), supervisorId:d.supervisor_id||null, activo:d.activo }));
+      estado:d.estado||'', clas:d.clasificacion, supervisor:(!!d.es_supervisor||esRHNomina(d.numero_nomina)), es_rh:(!!d.es_rh||esRHNomina(d.numero_nomina)), supervisorId:d.supervisor_id||null, activo:d.activo,
+      curp:d.curp||'', puesto:d.puesto||'', area:d.area||'', filial:d.filial||'', jefe:d.jefe_inmediato||'' }));
   },
   async cargarSemana(empList, monISO, sunISO){
     // devuelve { empId: [7 recs] }
@@ -1468,12 +1470,12 @@ function tzFromPais(p){
 /* ================= DATOS DEMO ================= */
 /* Lista maestra de empleados (login + panel). supervisor=true da acceso al Panel. */
 let EMP = [
-  {id:'e1',nombre:'Roberto Meza',nomina:'10234',pais:'México',  estado:'Ciudad de México',clas:'administrativo',supervisor:true, es_rh:true, supervisorId:null, activo:true},
-  {id:'e2',nombre:'Ana Torres',  nomina:'10251',pais:'México',  estado:'Nuevo León',      clas:'administrativo',supervisor:true, es_rh:false,supervisorId:'e1', activo:true},
-  {id:'e3',nombre:'Juan Pérez',  nomina:'20487',pais:'México',  estado:'Jalisco',         clas:'operativo',     supervisor:false,es_rh:false,supervisorId:'e2', activo:true},
-  {id:'e4',nombre:'Luis Campos', nomina:'20512',pais:'Colombia',estado:'Bogotá',          clas:'operativo',     supervisor:false,es_rh:false,supervisorId:'e2', activo:true},
-  {id:'e5',nombre:'María López', nomina:'20533',pais:'México',  estado:'Ciudad de México',clas:'operativo',     supervisor:false,es_rh:false,supervisorId:'e2', activo:true},
-  {id:'e6',nombre:'Pedro Ramírez',nomina:'20560',pais:'Perú',   estado:'Lima',            clas:'operativo',     supervisor:false,es_rh:false,supervisorId:'e1', activo:false}
+  {id:'e1',nombre:'Roberto Meza',nomina:'10234',pais:'México',  estado:'Ciudad de México',clas:'administrativo',supervisor:true, es_rh:true, supervisorId:null, activo:true, curp:'MEHR000831HVZZRBA6', puesto:'LIDER IT LATAM', area:'IT DIGITALIZACION', filial:'CORPORATIVO', jefe:'ERNESTO MORA GOMEZ'},
+  {id:'e2',nombre:'Ana Torres',  nomina:'10251',pais:'México',  estado:'Nuevo León',      clas:'administrativo',supervisor:true, es_rh:false,supervisorId:'e1', activo:true, curp:'TOAN900101MNLRNN00', puesto:'LIDER DE CONTABILIDAD', area:'FINANZAS', filial:'MÉXICO', jefe:'Roberto Meza'},
+  {id:'e3',nombre:'Juan Pérez',  nomina:'20487',pais:'México',  estado:'Jalisco',         clas:'operativo',     supervisor:false,es_rh:false,supervisorId:'e2', activo:true, curp:'PEJJ920315HJCRRN03', puesto:'TECNICO DE MANTENIMIENTO', area:'OPERACIONES', filial:'MÉXICO', jefe:'Ana Torres'},
+  {id:'e4',nombre:'Luis Campos', nomina:'20512',pais:'Colombia',estado:'Bogotá',          clas:'operativo',     supervisor:false,es_rh:false,supervisorId:'e2', activo:true, curp:'', puesto:'TÉCNICO DE PALAS', area:'OPERACIONES', filial:'CHILE', jefe:'Ana Torres'},
+  {id:'e5',nombre:'María López', nomina:'20533',pais:'México',  estado:'Ciudad de México',clas:'operativo',     supervisor:false,es_rh:false,supervisorId:'e2', activo:true, curp:'LOMM950720MDFPRR08', puesto:'TECNICO LOTO', area:'OPERACIONES', filial:'MÉXICO', jefe:'Ana Torres'},
+  {id:'e6',nombre:'Pedro Ramírez',nomina:'20560',pais:'Perú',   estado:'Lima',            clas:'operativo',     supervisor:false,es_rh:false,supervisorId:'e1', activo:false, curp:'', puesto:'TECNICO DE MANTENIMIENTO', area:'OPERACIONES', filial:'MÉXICO', jefe:'Roberto Meza'}
 ];
 let empSeq=7;
 const norm = s => s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
@@ -3678,7 +3680,7 @@ async function construirFilasRegistro({fecha, tipo, pais, buscar, weekOffset}){
   const emps = visibleEmps().filter(e=>e.activo)
       .filter(e=>!pais || e.pais===pais)
       .filter(e=>!q || norm(e.nombre).includes(q) || e.nomina.includes(q));
-  const rows=[['Empleado','Nómina','País','Clasificación','Fecha','Día','Estado',
+  const rows=[['Empleado','Nómina','País','Clasificación','CURP','Puesto','Fecha','Día','Estado',
     'Entrada','Inicio comida','Fin comida','Salida',
     'Entrada registró','Inicio comida registró','Fin comida registró','Salida registró',
     'Horas laboradas (base)','Tiempo extra solicitado (min)','Tiempo extra solicitado (horas)','Tiempo extra autorizado (horas)','Total del día (horas)','Resultado tiempo extra','Hora de salida con tiempo extra','Comentario tiempo extra',
@@ -3696,7 +3698,7 @@ async function construirFilasRegistro({fecha, tipo, pais, buscar, weekOffset}){
     const totalDia = Number(((hr!=null?hr:0) + teAut).toFixed(2));
     const teRes = rec.otMin>0 ? (rec.otEstado==='aprobado'?'Autorizado (contabilizado)':rec.otEstado==='rechazado'?'Rechazado (no cuenta)':'Pendiente de autorización') : 'Sin tiempo extra';
     const salExtra = (rec.otMin>0 && rec.otEstado==='aprobado') ? rec.salida : '—';
-    rows.push([e.nombre,e.nomina,e.pais,(e.clas==='operativo'?'Operativo':'Administrativo'),ymd(day),DIAS[i],estadoTxt,
+    rows.push([e.nombre,e.nomina,e.pais,(e.clas==='operativo'?'Operativo':'Administrativo'),(e.curp||''),(e.puesto||''),ymd(day),DIAS[i],estadoTxt,
       rec.entrada,rec.iniComida,rec.finComida,rec.salida,
       fz('entrada'),fz('iniComida'),fz('finComida'),fz('salida'),
       (hr!=null?Number(hr.toFixed(2)):''),teMin,teHoras,teAut,totalDia,teRes,salExtra,(rec.otComentario||''),
@@ -3731,12 +3733,12 @@ async function construirFilasRegistro({fecha, tipo, pais, buscar, weekOffset}){
     subtitulo='Semana del '+ymd(mon)+' al '+ymd(sun)+tipoTxt+paisTxt+' · '+genMsg;
     fname='registros_semana_'+ymd(mon)+'.xlsx';
   }
-  const colMeta=[{w:26},{w:11},{w:15},{w:14},{w:12},{w:7},{w:13},
+  const colMeta=[{w:26},{w:11},{w:15},{w:14},{w:20},{w:26},{w:12},{w:7},{w:13},
     {w:9},{w:12},{w:11},{w:9},
     {w:15},{w:17},{w:17},{w:15},
     {w:15,numFmt:'0.00'},{w:14,numFmt:'0'},{w:15,numFmt:'0.00'},{w:16,numFmt:'0.00'},{w:14,numFmt:'0.00'},{w:22},{w:20},{w:24},
     {w:14},{w:16},{w:24},{w:30}];
-  const grupos=[{label:'Identificación',span:4},{label:'Día',span:3},
+  const grupos=[{label:'Identificación',span:6},{label:'Día',span:3},
     {label:'Marcas del día',span:4},{label:'¿Quién registró?',span:4},
     {label:'Horas y tiempo extra',span:8},{label:'Autorización',span:3},
     {label:'Comentarios',span:1}];
@@ -3777,17 +3779,18 @@ async function renderReporte(){
   // VISTA EN PANTALLA: cuadrícula semanal (una fila por empleado; 7 columnas de días con las marcas etiquetadas).
   // (La DESCARGA conserva la estructura completa del Excel mediante construirFilasRegistro.)
   const DIAS_LARGO=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
-  let head='<thead><tr><th class="name">Empleado</th><th>País</th><th>Clasificación</th>';
+  let head='<thead><tr><th class="name">Empleado</th><th>País</th><th>Clasificación</th><th>CURP</th><th>Puesto</th>';
   for(let i=0;i<7;i++){ const day=new Date(mon); day.setDate(mon.getDate()+i);
     head+='<th>'+DIAS_LARGO[i]+'<br><span style="font-weight:600">'+day.getDate()+' '+day.toLocaleDateString('es-MX',{month:'short'})+'</span></th>'; }
   head+='</tr></thead>';
   const emps=repEmployees();
   let body='<tbody>';
-  if(!emps.length){ body+='<tr><td class="name">—</td><td colspan="9" style="color:var(--gray)">Sin empleados para los filtros.</td></tr>'; }
+  if(!emps.length){ body+='<tr><td class="name">—</td><td colspan="11" style="color:var(--gray)">Sin empleados para los filtros.</td></tr>'; }
   const wk=ymd(mon);
   emps.forEach(e=>{
     body+='<tr><td class="name">'+esc(e.nombre)+'<br><span style="font-size:11px;color:var(--gray);font-weight:500">Nómina '+esc(e.nomina)+' · '+esc(e.pais)+'</span></td>'
-      + '<td>'+esc(e.pais)+'</td><td>'+(e.clas==='operativo'?'Operativo':'Administrativo')+'</td>';
+      + '<td>'+esc(e.pais)+'</td><td>'+(e.clas==='operativo'?'Operativo':'Administrativo')+'</td>'
+      + '<td style="font-size:11px;white-space:nowrap">'+esc(e.curp||'—')+'</td><td style="font-size:11.5px;min-width:150px;white-space:normal">'+esc(e.puesto||'—')+'</td>';
     (data[e.id]||[]).forEach((rec,i)=>{
       const day=new Date(mon); day.setDate(mon.getDate()+i); const ds=ymd(day);
       const marca=cov[e.id] && cov[e.id][ds];
@@ -3817,6 +3820,18 @@ async function exportReporteExcel(){
   if(typeof ExcelJS==='undefined'){ alert('No se pudo cargar la librería de Excel (revisa tu conexión a internet).'); return; }
   const r=await construirFilasRegistro(repFiltros());
   await descargarLibro(r.sheet, r.titulo, r.subtitulo, r.rows, r.colMeta, r.fname, r.grupos);
+}
+// Descarga del reporte en CSV (misma estructura que el Excel). UTF-8 con BOM para Excel.
+function _csvCampo(v){ v=(v==null?'':String(v)); return /[",;\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+async function exportReporteCSV(){
+  const r=await construirFilasRegistro(repFiltros());
+  const lineas=[ _csvCampo(r.titulo), _csvCampo(r.subtitulo), '' ];   // título + subtítulo + línea en blanco
+  r.rows.forEach(row=>lineas.push(row.map(_csvCampo).join(',')));
+  const csv='\ufeff'+lineas.join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=url; a.download=(r.fname||'reporte.csv').replace(/\.xlsx$/i,'.csv'); document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 900);
 }
 function _borde(){ const s={style:'thin',color:{argb:'FFD9DEE8'}}; return {top:s,left:s,right:s,bottom:s}; }
 async function descargarLibro(sheet, titulo, subtitulo, rows, colMeta, fname, groups){
