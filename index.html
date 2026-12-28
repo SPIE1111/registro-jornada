@@ -819,7 +819,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   // Intenta restaurar la sesión si sigue vigente (refrescar no cierra sesión dentro de los 15 min)
   try{ intentarRestaurarSesion(); }catch(e){ console.warn('restaurar sesión', e); }
 });
-const APP_VERSION='v31 · 28-dic-2026 (Reporte: CSV + columnas CURP y Puesto; base de datos ampliada)';
+const APP_VERSION='v32 · 28-dic-2026 (Arreglo: Nueva solicitud abre siempre; CSV + CURP/Puesto en reporte)';
 
 /* fecha de hoy en formato YYYY-MM-DD (local) */
 function hoyISO(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -1961,6 +1961,9 @@ function diaDescansoNoAutorizado(){ return !!((esFinde || esFestivo) && autEstad
 function render(){
   renderStepper();
   const m=document.getElementById('main');
+  // La vista de "Nueva solicitud" debe poder abrirse SIEMPRE (aunque el día esté
+  // bloqueado por llegada tarde, vacaciones, ausencia, incidencia o descanso).
+  if(view==='solicitud'){ renderNuevaSolicitud(); return; }
   if(esVacaciones){
     document.getElementById('stepCount').textContent='vacaciones';
     m.innerHTML = `<div class="vac"><div class="big">🌴</div>
